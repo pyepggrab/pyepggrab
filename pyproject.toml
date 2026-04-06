@@ -45,6 +45,8 @@ develop = [
   "hatch",
   "mypy",
   "ruff",
+  # for hatch https://github.com/pypa/hatch/issues/2193
+  'virtualenv<21; python_version<"3.10"',
 ]
 
 [project.urls]
