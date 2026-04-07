@@ -19,8 +19,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install hatch
+          python -m pip install --upgrade pip ".[develop]"
       - name: Run tests (tests)
         run: |
           hatch run test:unittest tests
@@ -39,8 +38,7 @@ jobs:
           python-version: 3.14
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install hatch
+          python -m pip install --upgrade pip ".[develop]"
       - name: Build
         run: |
           hatch build -c
