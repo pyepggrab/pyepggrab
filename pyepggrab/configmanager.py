@@ -21,7 +21,7 @@ import json
 import sys
 from json import JSONDecoder, JSONEncoder
 from pathlib import Path
-from typing import Generic, Optional, Type
+from typing import Generic
 
 from pyepggrab.configbase import ConfigEncoder, ConfigRootBase, T
 from pyepggrab.log import Log
@@ -32,10 +32,10 @@ class ConfigManager(Generic[T]):
 
     def __init__(
         self,
-        path: Optional[str] = None,
-        root: Type[T] = ConfigRootBase,  # type: ignore # see:python/mypy#3737
-        encoder: Type[JSONEncoder] = ConfigEncoder,
-        decoder: Optional[Type[JSONDecoder]] = None,
+        path: str | None = None,
+        root: type[T] = ConfigRootBase,  # type: ignore # see:python/mypy#3737
+        encoder: type[JSONEncoder] = ConfigEncoder,
+        decoder: type[JSONDecoder] | None = None,
     ) -> None:
         """Initialize `ConfigManager`.
 

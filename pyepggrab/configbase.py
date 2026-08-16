@@ -5,7 +5,7 @@ These also provides the default config functionality
 
 from dataclasses import dataclass
 from json import JSONEncoder
-from typing import Any, Dict, Type, TypeVar
+from typing import Any, TypeVar
 
 try:
     from typing import override  # type: ignore # noqa: F401, RUF100
@@ -20,7 +20,7 @@ class ConfigBase:
     """Base class for any class that used in the configuration."""
 
     @classmethod
-    def from_dict(cls: Type[T], d: dict) -> T:
+    def from_dict(cls: type[T], d: dict) -> T:
         """Recreate this class from the supplied dict."""
         raise NotImplementedError()
 
@@ -29,11 +29,11 @@ class ConfigBase:
 class ConfigRootBase(ConfigBase):
     """Base class for config root that supports arguments stored in the config."""
 
-    options: Dict[str, Any]
+    options: dict[str, Any]
 
     @override
     @classmethod
-    def from_dict(cls: Type[T], d: dict) -> "ConfigRootBase":
+    def from_dict(cls: type[T], d: dict) -> "ConfigRootBase":
         options = d.get("options", {})
         return ConfigRootBase(options)
 

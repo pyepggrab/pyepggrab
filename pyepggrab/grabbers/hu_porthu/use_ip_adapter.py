@@ -1,6 +1,6 @@
 """Adapter for the requests module to avoid DNS queries."""
 
-from typing import Dict, Mapping, Optional, Tuple, Union
+from collections.abc import Mapping
 from urllib.parse import urlparse
 
 from requests import PreparedRequest, Response
@@ -14,7 +14,7 @@ class UseIPAdapter(HTTPAdapter):
     TLS SNI, certificate validation and HTTP Host header is handled.
     """
 
-    def __init__(self, host_ip_map: Dict[str, str]) -> None:
+    def __init__(self, host_ip_map: dict[str, str]) -> None:
         """:param host_ip_map: hostnames mapped to ip addresses"""
         self.host_ip_map = host_ip_map
         super().__init__()
@@ -69,8 +69,8 @@ class UseIPAdapter(HTTPAdapter):
 
     def get_connection(
         self,
-        url: Union[str, bytes],
-        proxies: Optional[Mapping[str, str]] = None,
+        url: str | bytes,
+        proxies: Mapping[str, str] | None = None,
     ) -> HTTPConnectionPool:
         """Replace hostname and returns a urllib3 connection for `url`.
 
@@ -82,9 +82,9 @@ class UseIPAdapter(HTTPAdapter):
     def get_connection_with_tls_context(
         self,
         request: PreparedRequest,
-        verify: Union[bool, str, None],
-        proxies: Optional[Mapping[str, str]] = None,
-        cert: Union[Tuple[str, str], str, None] = None,
+        verify: bool | str | None,
+        proxies: Mapping[str, str] | None = None,
+        cert: tuple[str, str] | str | None = None,
     ) -> ConnectionPool:
         """Replace hostname in the `request`.
 

@@ -1,7 +1,6 @@
 """Convenience methods for writing and validating xml."""
 
 from pathlib import Path
-from typing import Optional
 
 from lxml import etree
 
@@ -9,7 +8,7 @@ from .log import Log
 from .xmltv import XmltvTv
 
 
-def writexml(xml: XmltvTv, path: Optional[str] = None, validate: bool = True) -> bool:
+def writexml(xml: XmltvTv, path: str | None = None, validate: bool = True) -> bool:
     """Write the contents of `xml` to a file or to the stdout.
 
     :param xml: xml contents

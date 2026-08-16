@@ -60,11 +60,14 @@ class TestProgramListParsing(unittest.TestCase):
             self.assertCountEqual(daystart_dayend_progjsons, progjsons)
 
     def test_series_parse_series_slow(self) -> None:
-        with TESTDATADIR.joinpath("episode-3042606.json").open(
-            encoding="UTF-8",
-        ) as jfile, TESTDATADIR.joinpath("episode-3042606.html").open(
-            encoding="UTF-8",
-        ) as hfile:
+        with (
+            TESTDATADIR.joinpath("episode-3042606.json").open(
+                encoding="UTF-8",
+            ) as jfile,
+            TESTDATADIR.joinpath("episode-3042606.html").open(
+                encoding="UTF-8",
+            ) as hfile,
+        ):
             jdata = json.load(jfile)
             html = hfile.read()
 
@@ -90,11 +93,14 @@ class TestProgramListParsing(unittest.TestCase):
             self.assertEqual(parse_series, xprog[0])
 
     def test_series_parse_movie_slow(self) -> None:
-        with TESTDATADIR.joinpath("movie-256363.json").open(
-            encoding="UTF-8",
-        ) as jfile, TESTDATADIR.joinpath("movie-256363.html").open(
-            encoding="UTF-8",
-        ) as hfile:
+        with (
+            TESTDATADIR.joinpath("movie-256363.json").open(
+                encoding="UTF-8",
+            ) as jfile,
+            TESTDATADIR.joinpath("movie-256363.html").open(
+                encoding="UTF-8",
+            ) as hfile,
+        ):
             jdata = json.load(jfile)
             html = hfile.read()
 

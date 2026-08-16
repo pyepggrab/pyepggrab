@@ -1,7 +1,5 @@
 """Collection of utilities used in many parts of hu_porthu."""
 
-from typing import Optional
-
 from pyepggrab.utils import remove_prefix, remove_suffix
 
 ID_BASE = ".port.hu"
@@ -76,7 +74,7 @@ def to_absolute_porturl(url: str) -> str:
     return url
 
 
-def append_if_not_empty(base: Optional[str], sep: str, *strs: Optional[str]) -> str:
+def append_if_not_empty(base: str | None, sep: str, *strs: str | None) -> str:
     """Append `strs` to `base` separated by `sep` if `strs` is not empty.
 
     If `base` or `strs` is empty `sep` is omitted from the result.
