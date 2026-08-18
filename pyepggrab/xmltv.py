@@ -4,7 +4,7 @@ import datetime
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 from lxml import etree
 
@@ -32,13 +32,13 @@ class _XmltvBase:
     # This object is mutable, so it is not hashable
     __hash__ = None  # type: ignore
 
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         """Convert the object to XML representation."""
         raise NotImplementedError()
 
-    def _attrs(self, attrs: List[str]) -> Dict[str, str]:
+    def _attrs(self, attrs: list[str]) -> dict[str, str]:
         """Get `attrs` and change them to conform to the XML DTD."""
-        ret: Dict[str, str] = {}
+        ret: dict[str, str] = {}
         for k, v in vars(self).items():
             if v is not None and k in attrs:
                 xkey = remove_suffix(k, "_")  # Used by id_, type_, ...
@@ -48,11 +48,11 @@ class _XmltvBase:
 
     def _to_xml(
         self,
-        parent: Optional[etree._Element],
+        parent: etree._Element | None,
         tag_name: str,
-        text: Optional[str] = None,
-        attribs: Optional[List[str]] = None,
-        subelements: Optional[List[Optional["_XmltvBase"]]] = None,
+        text: str | None = None,
+        attribs: list[str] | None = None,
+        subelements: list[Optional["_XmltvBase"]] | None = None,
     ) -> etree._Element:
         """Convert the object to XML representation.
 
@@ -83,6 +83,7 @@ class _XmltvBase:
         for (this_key, this_val), (other_key, other_val) in zip(
             vars(self).items(),
             vars(__o).items(),
+            strict=True,
         ):
             # lists are considered equal
             # if the elements are in the same order and are equal
@@ -108,10 +109,10 @@ class XmltvDisplayName(_XmltvBase):
     """`display-name` in XMLTV XML."""
 
     display_name: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "display-name", self.display_name, ["lang"])
 
 
@@ -120,10 +121,10 @@ class XmltvUrl(_XmltvBase):
     """`url` in XMLTV XML."""
 
     url: str
-    system: Optional[str] = None
+    system: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "url", self.url, ["system"])
 
 
@@ -132,11 +133,11 @@ class XmltvIcon(_XmltvBase):
     """`icon` in XMLTV XML."""
 
     src: str
-    width: Optional[int] = None
-    height: Optional[int] = None
+    width: int | None = None
+    height: int | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "icon", attribs=["src", "width", "height"])
 
 
@@ -145,12 +146,12 @@ class XmltvChannel(_XmltvBase):
     """`channel` in XMLTV XML."""
 
     id_: str
-    display_names: List[XmltvDisplayName]
-    icons: List[XmltvIcon] = field(default_factory=list)
-    urls: List[XmltvUrl] = field(default_factory=list)
+    display_names: list[XmltvDisplayName]
+    icons: list[XmltvIcon] = field(default_factory=list)
+    urls: list[XmltvUrl] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "channel",
@@ -164,10 +165,10 @@ class XmltvTitle(_XmltvBase):
     """`title` in XMLTV XML."""
 
     title: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "title", self.title, ["lang"])
 
 
@@ -176,10 +177,10 @@ class XmltvSubTitle(_XmltvBase):
     """`sub-title` in XMLTV XML."""
 
     sub_title: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "sub-title", self.sub_title, ["lang"])
 
 
@@ -188,10 +189,10 @@ class XmltvDesc(_XmltvBase):
     """`desc` in XMLTV XML."""
 
     desc: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "desc", self.desc, ["lang"])
 
 
@@ -200,13 +201,13 @@ class XmltvImage(_XmltvBase):
     """`image` in XMLTV XML."""
 
     url: str
-    type_: Optional[str] = None
-    size: Optional[int] = None
-    orient: Optional[str] = None
-    system: Optional[str] = None
+    type_: str | None = None
+    size: int | None = None
+    orient: str | None = None
+    system: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "image",
@@ -220,12 +221,12 @@ class _XmltvNameImgUrl(_XmltvBase):
     """Base class for XML objects that contain `name`, `images`, `urls`."""
 
     _tag_name: str
-    name: Optional[str] = None
-    images: List[XmltvImage] = field(default_factory=list)
-    urls: List[XmltvUrl] = field(default_factory=list)
+    name: str | None = None
+    images: list[XmltvImage] = field(default_factory=list)
+    urls: list[XmltvUrl] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             self._tag_name,
@@ -246,11 +247,11 @@ class XmltvActor(_XmltvNameImgUrl):
     """`actor` in XMLTV XML."""
 
     _tag_name: str = field(default="actor", init=False)
-    role: Optional[str] = None
-    guest: Optional[str] = None
+    role: str | None = None
+    guest: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             self._tag_name,
@@ -320,19 +321,19 @@ class XmltvGuest(_XmltvNameImgUrl):
 class XmltvCredits(_XmltvBase):
     """`credits` in XMLTV XML."""
 
-    directors: List[XmltvDirector] = field(default_factory=list)
-    actors: List[XmltvActor] = field(default_factory=list)
-    writers: List[XmltvWriter] = field(default_factory=list)
-    adapters: List[XmltvAdapter] = field(default_factory=list)
-    producers: List[XmltvProducer] = field(default_factory=list)
-    composers: List[XmltvComposer] = field(default_factory=list)
-    editors: List[XmltvEditor] = field(default_factory=list)
-    presenters: List[XmltvPresenter] = field(default_factory=list)
-    commentators: List[XmltvCommentator] = field(default_factory=list)
-    guests: List[XmltvGuest] = field(default_factory=list)
+    directors: list[XmltvDirector] = field(default_factory=list)
+    actors: list[XmltvActor] = field(default_factory=list)
+    writers: list[XmltvWriter] = field(default_factory=list)
+    adapters: list[XmltvAdapter] = field(default_factory=list)
+    producers: list[XmltvProducer] = field(default_factory=list)
+    composers: list[XmltvComposer] = field(default_factory=list)
+    editors: list[XmltvEditor] = field(default_factory=list)
+    presenters: list[XmltvPresenter] = field(default_factory=list)
+    commentators: list[XmltvCommentator] = field(default_factory=list)
+    guests: list[XmltvGuest] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "credits",
@@ -358,7 +359,7 @@ class XmltvDate(_XmltvBase):
     date: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "date", self.date)
 
 
@@ -367,10 +368,10 @@ class XmltvCategory(_XmltvBase):
     """`category` in XMLTV XML."""
 
     category: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "category", self.category, ["lang"])
 
 
@@ -379,10 +380,10 @@ class XmltvKeyword(_XmltvBase):
     """`keyword` in XMLTV XML."""
 
     keyword: str
-    lang: Optional[str] = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "keyword", self.keyword, ["lang"])
 
 
@@ -393,7 +394,7 @@ class XmltvLanguage(_XmltvBase):
     lang: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "language", self.lang)
 
 
@@ -404,7 +405,7 @@ class XmltvOrigLanguage(_XmltvBase):
     lang: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "orig-language", self.lang)
 
 
@@ -416,7 +417,7 @@ class XmltvLength(_XmltvBase):
     units: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "length", self.length, ["units"])
 
 
@@ -428,7 +429,7 @@ class XmltvCountry(_XmltvBase):
     lang: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "country", self.country, ["lang"])
 
 
@@ -440,7 +441,7 @@ class XmltvEpisodeNum(_XmltvBase):
     system: str = "onscreen"
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "episode-num", self.episode_num, ["system"])
 
 
@@ -451,7 +452,7 @@ class XmltvPresent(_XmltvBase):
     present: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "present", self.present)
 
 
@@ -462,7 +463,7 @@ class XmltvColour(_XmltvBase):
     colour: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "colour", self.colour)
 
 
@@ -473,7 +474,7 @@ class XmltvAspect(_XmltvBase):
     aspect: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "aspect", self.aspect)
 
 
@@ -484,7 +485,7 @@ class XmltvQuality(_XmltvBase):
     quality: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "quality", self.quality)
 
 
@@ -492,13 +493,13 @@ class XmltvQuality(_XmltvBase):
 class XmltvVideo(_XmltvBase):
     """`video` in XMLTV XML."""
 
-    present: Optional[XmltvPresent] = None
-    colour: Optional[XmltvColour] = None
-    aspect: Optional[XmltvAspect] = None
-    quality: Optional[XmltvQuality] = None
+    present: XmltvPresent | None = None
+    colour: XmltvColour | None = None
+    aspect: XmltvAspect | None = None
+    quality: XmltvQuality | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "video",
@@ -513,7 +514,7 @@ class XmltvStereo(_XmltvBase):
     stereo: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "stereo", self.stereo)
 
 
@@ -521,11 +522,11 @@ class XmltvStereo(_XmltvBase):
 class XmltvAudio(_XmltvBase):
     """`audio` in XMLTV XML."""
 
-    present: Optional[XmltvPresent] = None
-    stereo: Optional[XmltvStereo] = None
+    present: XmltvPresent | None = None
+    stereo: XmltvStereo | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "audio", subelements=[self.present, self.stereo])
 
 
@@ -533,11 +534,11 @@ class XmltvAudio(_XmltvBase):
 class XmltvPreviouslyShown(_XmltvBase):
     """`previously-shown` in XMLTV XML."""
 
-    start: Optional[str] = None
-    channel: Optional[str] = None
+    start: str | None = None
+    channel: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "previously-shown", attribs=["start", "channel"])
 
 
@@ -545,11 +546,11 @@ class XmltvPreviouslyShown(_XmltvBase):
 class XmltvPremiere(_XmltvBase):
     """`premiere` in XMLTV XML."""
 
-    premiere: Optional[str] = None
-    lang: Optional[str] = None
+    premiere: str | None = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "premiere", self.premiere, ["lang"])
 
 
@@ -557,11 +558,11 @@ class XmltvPremiere(_XmltvBase):
 class XmltvLastChance(_XmltvBase):
     """`last-chance` in XMLTV XML."""
 
-    last_chance: Optional[str] = None
-    lang: Optional[str] = None
+    last_chance: str | None = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "last-chance", self.last_chance, ["lang"])
 
 
@@ -570,7 +571,7 @@ class XmltvNew(_XmltvBase):
     """`new` in XMLTV XML."""
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "new")
 
 
@@ -578,11 +579,11 @@ class XmltvNew(_XmltvBase):
 class XmltvSubtitles(_XmltvBase):
     """`subtitles` in XMLTV XML."""
 
-    language: Optional[XmltvLanguage] = None
-    type_: Optional[str] = None
+    language: XmltvLanguage | None = None
+    type_: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "subtitles",
@@ -598,7 +599,7 @@ class XmltvValue(_XmltvBase):
     value: str
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(parent, "value", self.value)
 
 
@@ -607,11 +608,11 @@ class XmltvRating(_XmltvBase):
     """`rating` in XMLTV XML."""
 
     value: XmltvValue
-    system: Optional[str] = None
-    icons: List[XmltvIcon] = field(default_factory=list)
+    system: str | None = None
+    icons: list[XmltvIcon] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "rating",
@@ -625,11 +626,11 @@ class XmltvStarRating(_XmltvBase):
     """`star-rating` in XMLTV XML."""
 
     value: XmltvValue
-    system: Optional[str] = None
-    icons: List[XmltvIcon] = field(default_factory=list)
+    system: str | None = None
+    icons: list[XmltvIcon] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "star-rating",
@@ -644,12 +645,12 @@ class XmltvReview(_XmltvBase):
 
     review: str
     type_: str
-    source: Optional[str] = None
-    reviewer: Optional[str] = None
-    lang: Optional[str] = None
+    source: str | None = None
+    reviewer: str | None = None
+    lang: str | None = None
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "review",
@@ -664,40 +665,40 @@ class XmltvProgramme(_XmltvBase):
 
     start: str
     channel: str
-    titles: List[XmltvTitle]
-    stop: Optional[str] = None
-    pdc_start: Optional[str] = None
-    vps_start: Optional[str] = None
-    showview: Optional[str] = None
-    videoplus: Optional[str] = None
+    titles: list[XmltvTitle]
+    stop: str | None = None
+    pdc_start: str | None = None
+    vps_start: str | None = None
+    showview: str | None = None
+    videoplus: str | None = None
     clumpidx: str = "0/1"
-    sub_titles: List[XmltvSubTitle] = field(default_factory=list)
-    descs: List[XmltvDesc] = field(default_factory=list)
-    credits_: Optional[XmltvCredits] = None
-    date: Optional[XmltvDate] = None
-    categories: List[XmltvCategory] = field(default_factory=list)
-    keywords: List[XmltvKeyword] = field(default_factory=list)
-    language: Optional[XmltvLanguage] = None
-    orig_language: Optional[XmltvOrigLanguage] = None
-    length: Optional[XmltvLength] = None
-    icons: List[XmltvIcon] = field(default_factory=list)
-    urls: List[XmltvUrl] = field(default_factory=list)
-    countries: List[XmltvCountry] = field(default_factory=list)
-    episode_nums: List[XmltvEpisodeNum] = field(default_factory=list)
-    video: Optional[XmltvVideo] = None
-    audio: Optional[XmltvAudio] = None
-    previously_shown: Optional[XmltvPreviouslyShown] = None
-    premiere: Optional[XmltvPremiere] = None
-    last_chance: Optional[XmltvLastChance] = None
-    new: Optional[XmltvNew] = None
-    subtitles: List[XmltvSubtitles] = field(default_factory=list)
-    ratings: List[XmltvRating] = field(default_factory=list)
-    star_ratings: List[XmltvStarRating] = field(default_factory=list)
-    reviews: List[XmltvReview] = field(default_factory=list)
-    images: List[XmltvImage] = field(default_factory=list)
+    sub_titles: list[XmltvSubTitle] = field(default_factory=list)
+    descs: list[XmltvDesc] = field(default_factory=list)
+    credits_: XmltvCredits | None = None
+    date: XmltvDate | None = None
+    categories: list[XmltvCategory] = field(default_factory=list)
+    keywords: list[XmltvKeyword] = field(default_factory=list)
+    language: XmltvLanguage | None = None
+    orig_language: XmltvOrigLanguage | None = None
+    length: XmltvLength | None = None
+    icons: list[XmltvIcon] = field(default_factory=list)
+    urls: list[XmltvUrl] = field(default_factory=list)
+    countries: list[XmltvCountry] = field(default_factory=list)
+    episode_nums: list[XmltvEpisodeNum] = field(default_factory=list)
+    video: XmltvVideo | None = None
+    audio: XmltvAudio | None = None
+    previously_shown: XmltvPreviouslyShown | None = None
+    premiere: XmltvPremiere | None = None
+    last_chance: XmltvLastChance | None = None
+    new: XmltvNew | None = None
+    subtitles: list[XmltvSubtitles] = field(default_factory=list)
+    ratings: list[XmltvRating] = field(default_factory=list)
+    star_ratings: list[XmltvStarRating] = field(default_factory=list)
+    reviews: list[XmltvReview] = field(default_factory=list)
+    images: list[XmltvImage] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "programme",
@@ -745,17 +746,17 @@ class XmltvProgramme(_XmltvBase):
 class XmltvTv(_XmltvBase):
     """`tv` in XMLTV XML."""
 
-    date: Optional[str] = None
-    source_info_url: Optional[str] = None
-    source_info_name: Optional[str] = None
-    source_data_url: Optional[str] = None
+    date: str | None = None
+    source_info_url: str | None = None
+    source_info_name: str | None = None
+    source_data_url: str | None = None
     generator_info_name: str = GEN_NAME
     generator_info_url: str = GEN_URL
-    channels: List[XmltvChannel] = field(default_factory=list)
-    programmes: List[XmltvProgramme] = field(default_factory=list)
+    channels: list[XmltvChannel] = field(default_factory=list)
+    programmes: list[XmltvProgramme] = field(default_factory=list)
 
     @override
-    def to_xml(self, parent: Optional[etree._Element] = None) -> etree._Element:
+    def to_xml(self, parent: etree._Element | None = None) -> etree._Element:
         return self._to_xml(
             parent,
             "tv",

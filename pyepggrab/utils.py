@@ -20,20 +20,12 @@ def script_name() -> str:
 
 def remove_prefix(base: str, pfx: str) -> str:
     """Remove `pfx` from `s` if it starts with it."""
-    # `str.removeprefix()` available in >= 3.9"
-    # Remove if < 3.9 unsupported
-    if base.startswith(pfx):
-        return base[len(pfx) :]
-    return base
+    return base.removeprefix(pfx)
 
 
 def remove_suffix(base: str, sfx: str) -> str:
     """Remove `sfx` from `s` if it ends with it."""
-    # `str.removesuffix()` available in >= 3.9"
-    # Remove if < 3.9 unsupported
-    if base.endswith(sfx):
-        return base[: len(base) - len(sfx)]
-    return base
+    return base.removesuffix(sfx)
 
 
 def grabber_name() -> str:

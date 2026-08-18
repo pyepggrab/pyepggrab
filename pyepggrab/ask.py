@@ -10,14 +10,12 @@ For ...
 For `ask_choice` based inputs, the ABBREVMAP contains some accepted abbreviations
 """
 
-from typing import Optional
-
 from .utils import eprint
 
 ABREVMAP = {"y": "yes", "n": "no"}
 
 
-def ask_input(prompt: str, default: Optional[str] = None) -> str:
+def ask_input(prompt: str, default: str | None = None) -> str:
     """Ask for input with and optional default choice if input is empty.
 
     Input is not validated in any ways.
@@ -43,7 +41,7 @@ def ask_int(prompt: str, default: int = 1) -> int:
         eprint("Invalid response! Please use whole numbers")
 
 
-def ask_choice(prompt: str, *choices: str, default: Optional[str] = None) -> str:
+def ask_choice(prompt: str, *choices: str, default: str | None = None) -> str:
     """Ask for a choice with an optional default.
 
     The input is checked to contain only one of the "choices".

@@ -9,7 +9,7 @@ http://wiki.xmltv.org/index.php/XmltvCapabilities
 import argparse
 import logging
 import sys
-from typing import Callable, List, Optional, Sequence
+from collections.abc import Callable, Sequence
 
 from pyepggrab import __about__
 from pyepggrab.configmanager import ConfigManager
@@ -25,8 +25,8 @@ class ArgParser:
         self,
         version: str,
         description: str,
-        caps: List[str],
-        extraargs_cb: Optional[ExtraargsType] = None,
+        caps: list[str],
+        extraargs_cb: ExtraargsType | None = None,
     ) -> None:
         """Initialize `Argparser`.
 
@@ -38,7 +38,7 @@ class ArgParser:
         self._version = version
         self._description = description
         self._caps = caps
-        self._args: Optional[argparse.Namespace] = None
+        self._args: argparse.Namespace | None = None
 
         self.parser = argparse.ArgumentParser()
         prs = self.parser
@@ -135,7 +135,7 @@ class ArgParser:
         if extraargs_cb:
             extraargs_cb(prs)
 
-    def parse_args(self, args: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    def parse_args(self, args: Sequence[str] | None = None) -> argparse.Namespace:
         """Parse arguments. Optionally override them with `args`."""
         self._args = self.parser.parse_args(args=args)
         return self._args

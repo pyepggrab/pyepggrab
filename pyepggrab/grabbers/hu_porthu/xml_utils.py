@@ -1,8 +1,8 @@
 """XML utilities to build and parse to XMLTV format."""
 
 import re
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Dict, Iterable, List, Optional, Tuple
 
 import extruct  # type: ignore[import]
 import requests
@@ -82,7 +82,7 @@ RE_EXTRACT_TEXT = re.compile(r">([\s\S]+?)<")
 RE_HTML_TAG = re.compile(r"<[^>]*>")
 
 
-RE_MYTHTVCAT: List[Tuple[re.Pattern, str]] = [
+RE_MYTHTVCAT: list[tuple[re.Pattern, str]] = [
     # Order matters
     (re.compile(r"sport"), "sports"),
     (re.compile(r"sorozat"), "series"),
@@ -97,7 +97,7 @@ RE_MYTHTVCAT: List[Tuple[re.Pattern, str]] = [
 ]
 
 
-def match_categories(cats: List[str]) -> List[XmltvCategory]:
+def match_categories(cats: list[str]) -> list[XmltvCategory]:
     """Match a list of categories to ETSI and mythtv compatible categories.
 
     ETSI: ETSI EN 300 468 V1.14.1
@@ -106,9 +106,9 @@ def match_categories(cats: List[str]) -> List[XmltvCategory]:
     Categories are ordered in ETSI en, ETSI hu, mythtv order.
     ETSI categories can contain more than one entry.
     """
-    encats: List[XmltvCategory] = []
-    hucats: List[XmltvCategory] = []
-    mythcat: Optional[XmltvCategory] = None
+    encats: list[XmltvCategory] = []
+    hucats: list[XmltvCategory] = []
+    mythcat: XmltvCategory | None = None
     log = Log.get_grabber_logger()
 
     flatcats = []
@@ -169,13 +169,13 @@ def build_description(texts: Iterable[str]) -> str:
     return desc
 
 
-def build_subtitle(  # noqa: PLR0913
-    episode_title: Optional[str] = None,
-    countries: Optional[str] = None,
-    genre: Optional[str] = None,
-    season_num: Optional[str] = None,
-    episode_num: Optional[str] = None,
-    release_date: Optional[str] = None,
+def build_subtitle(  # noqa: PLR0913, PLR0917
+    episode_title: str | None = None,
+    countries: str | None = None,
+    genre: str | None = None,
+    season_num: str | None = None,
+    episode_num: str | None = None,
+    release_date: str | None = None,
 ) -> str:
     """Build a subtitle from the presented information.
 
@@ -213,9 +213,9 @@ def get_chid_from_progjson(progjson: dict) -> str:
 
 
 def create_xprogramme(  # noqa: PLR0912, PLR0915
-    progjsons: List[Dict],
-    response: Optional[requests.Response] = None,
-) -> List[XmltvProgramme]:
+    progjsons: list[dict],
+    response: requests.Response | None = None,
+) -> list[XmltvProgramme]:
     """Build an XMLTV program from json and by scraping the page of the program."""
     log = Log.get_grabber_logger()
 
@@ -249,7 +249,7 @@ def create_xprogramme(  # noqa: PLR0912, PLR0915
     page_desc = None
 
     if response and response.status_code == requests.codes.OK:
-        page_extract: Dict = extruct.extract(
+        page_extract: dict = extruct.extract(
             response.text,
             syntaxes=["opengraph", "json-ld"],
             uniform=True,
@@ -279,34 +279,34 @@ def create_xprogramme(  # noqa: PLR0912, PLR0915
         jld_episode_num = page_jsonld.get("episodeNumber")
         jld_season_num = page_jsonld.get("partOfSeason", {}).get("seasonNumber")
 
-        country: Dict
+        country: dict
         for country in page_jsonld.get("countryOfOrigin", []):
             name = country.get("name")
             if name:
                 jld_countrylist.append(name)
 
-        actor: Dict
+        actor: dict
         for actor in page_jsonld.get("actor", []):
             name = actor.get("name")
             url = actor.get("sameAs")
             if name:
                 jld_actors.append((name, url))
 
-        composer: Dict
+        composer: dict
         for composer in page_jsonld.get("musicBy", []):
             name = composer.get("name")
             url = composer.get("sameAs")
             if name:
                 jld_composers.append((name, url))
 
-        director: Dict
+        director: dict
         for director in page_jsonld.get("director", []):
             name = director.get("name")
             url = director.get("sameAs")
             if name:
                 jld_directors.append((name, url))
 
-        producer: Dict
+        producer: dict
         for producer in page_jsonld.get("producer", []):
             name = producer.get("name")
             url = producer.get("sameAs")
@@ -583,7 +583,7 @@ def create_xprogramme(  # noqa: PLR0912, PLR0915
     return retprogs
 
 
-def create_xmltvchannel(ch: Dict) -> XmltvChannel:
+def create_xmltvchannel(ch: dict) -> XmltvChannel:
     """Create an XMLTV channel from a channel json."""
     return XmltvChannel(
         id_=portid_to_xmlid(ch["id"]),

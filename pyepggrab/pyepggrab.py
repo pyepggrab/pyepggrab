@@ -19,8 +19,9 @@ still want to do, use this as a reference).
 
 import sys
 from argparse import Namespace
+from collections.abc import Callable
 from json import JSONDecoder, JSONEncoder
-from typing import Callable, ClassVar, List, NoReturn, Optional, Type
+from typing import ClassVar, NoReturn
 
 from pyepggrab import __about__
 from pyepggrab.configbase import ConfigEncoder, ConfigRootBase, T
@@ -29,15 +30,15 @@ from pyepggrab.log import Log
 from .args import ArgParser, ExtraargsType
 from .configmanager import ConfigManager
 
-MainType = Callable[[Namespace, ConfigManager], Optional[int]]
+MainType = Callable[[Namespace, ConfigManager], int | None]
 
 
 class Pyepggrab:
     """Pyepggrab convenience functions and decorators."""
 
-    _grabber_main: ClassVar[Optional[MainType]] = None
-    _grabber_config: ClassVar[Optional[MainType]] = None
-    _grabber_extraargs: ClassVar[Optional[ExtraargsType]] = None
+    _grabber_main: ClassVar[MainType | None] = None
+    _grabber_config: ClassVar[MainType | None] = None
+    _grabber_extraargs: ClassVar[ExtraargsType | None] = None
 
     @classmethod
     def grabber_main(cls, func: MainType) -> MainType:
@@ -76,15 +77,15 @@ class Pyepggrab:
         return func
 
     @classmethod
-    def main(  # noqa: PLR0913
+    def main(  # noqa: PLR0913, PLR0917
         cls,
         version: str,
         description: str,
-        caps: List[str],
-        config_root: Type[T] = ConfigRootBase,  # type: ignore # see:python/mypy#3737
-        config_encoder: Type[JSONEncoder] = ConfigEncoder,
-        config_decoder: Optional[Type[JSONDecoder]] = None,
-        args_override: Optional[str] = None,
+        caps: list[str],
+        config_root: type[T] = ConfigRootBase,  # type: ignore # see:python/mypy#3737
+        config_encoder: type[JSONEncoder] = ConfigEncoder,
+        config_decoder: type[JSONDecoder] | None = None,
+        args_override: str | None = None,
     ) -> NoReturn:
         """Call to start pyepggrab.
 

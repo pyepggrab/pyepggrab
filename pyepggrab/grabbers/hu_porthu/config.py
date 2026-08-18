@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from json import JSONEncoder
-from typing import Any, List, Type
+from typing import Any
 
 from pyepggrab.configbase import ConfigBase, ConfigRootBase, T
 from pyepggrab.utils import remove_suffix
@@ -23,7 +23,7 @@ class Channel(ConfigBase):
 
     @override
     @classmethod
-    def from_dict(cls: Type[T], d: dict) -> "Channel":
+    def from_dict(cls: type[T], d: dict) -> "Channel":
         id_ = d.get("id", "")  # Stored without '_' in config
         name = d.get("name", "")
         enabled = d.get("enabled", False)
@@ -34,11 +34,11 @@ class Channel(ConfigBase):
 class GrabberConfig(ConfigRootBase):
     """Root of the grabber config with a channels list to store its settings."""
 
-    channels: List[Channel]
+    channels: list[Channel]
 
     @override
     @classmethod
-    def from_dict(cls: Type[T], d: dict) -> "GrabberConfig":
+    def from_dict(cls: type[T], d: dict) -> "GrabberConfig":
         channels = [Channel.from_dict(ch) for ch in d.get("channels", [])]
         conf = ConfigRootBase.from_dict(d)
         return GrabberConfig(**asdict(conf), channels=channels)

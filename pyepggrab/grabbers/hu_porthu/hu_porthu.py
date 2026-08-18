@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from math import floor
 from multiprocessing import Queue
 from multiprocessing.context import BaseContext
-from typing import Dict, Generic, List, NoReturn, Optional, Tuple, TypeVar
+from typing import Generic, NoReturn, TypeVar
 
 import dns.resolver  # type: ignore[import]
 import requests
@@ -63,7 +63,7 @@ class ApiLimits:
     start_day: int = field(init=False)
     end_offset: int
     end_day: int = field(init=False)
-    channels: List[Channel]
+    channels: list[Channel]
 
     def __post_init__(self) -> None:
         """Post-initialize days from offsets."""
@@ -95,7 +95,7 @@ class ProcInfo(Generic[T]):
     tries: int
 
 
-def get_simple_channel_list() -> List[dict]:
+def get_simple_channel_list() -> list[dict]:
     """Return the list of channels that currently supported."""
     log = Log.get_grabber_logger()
     chlist = []
@@ -112,9 +112,9 @@ def get_simple_channel_list() -> List[dict]:
     return chlist
 
 
-def build_url_map(progjsons: List[Dict]) -> Dict[Optional[str], List[Dict]]:
+def build_url_map(progjsons: list[dict]) -> dict[str | None, list[dict]]:
     """Group programs by url to save network traffic later."""
-    progmap: Dict[Optional[str], List[Dict]] = {}
+    progmap: dict[str | None, list[dict]] = {}
     for progjson in progjsons:
         key = progjson.get("film_url")
 
@@ -126,16 +126,16 @@ def build_url_map(progjsons: List[Dict]) -> Dict[Optional[str], List[Dict]]:
 
 
 def fetch_prog_info(
-    jsons: List[Dict],
+    jsons: list[dict],
     options: RetriveOptions,
-) -> List[XmltvProgramme]:
+) -> list[XmltvProgramme]:
     """Fetch program information and create XMLTV Programme from them.
 
     :param jsons: programs returned by port.hu api in json format
     :param slow: query the program page to obtain extended information
     :param jobs: number of parallel processes to run if `slow` is `true`
     """
-    progs: List[XmltvProgramme] = []
+    progs: list[XmltvProgramme] = []
     log = Log.get_grabber_logger()
 
     if options.slow:
@@ -171,11 +171,11 @@ def fetch_prog_info(
 
 def fetch_prog_slow(
     options: RetriveOptions,
-    progmap: Dict[Optional[str], List[Dict]],
+    progmap: dict[str | None, list[dict]],
     total_len: int,
-) -> List[XmltvProgramme]:
+) -> list[XmltvProgramme]:
     """Fetch program information and create XMLTV Programme from them."""
-    progs: List[XmltvProgramme] = []
+    progs: list[XmltvProgramme] = []
     log = Log.get_grabber_logger()
 
     total = total_len - len(progmap.get(None, []))
@@ -261,11 +261,7 @@ def fetch_prog_slow(
                 )
                 nextpercent = (floor(current / onepercent) + 1) * onepercent
     finally:
-        # 3.8 compat: shutdown(cancel_futures=True) is not available
-        for pi in futures:
-            pi.future.cancel()
-
-        ppe.shutdown()
+        ppe.shutdown(cancel_futures=True)
 
     log.debug("Downloading details and generating programs done")
     return progs
@@ -294,8 +290,8 @@ def replay_proc_logs(result: ProcResult) -> None:
 
 
 def check_expected_channels(
-    expected_ids: List[str],
-    retrieved_ids: List[str],
+    expected_ids: list[str],
+    retrieved_ids: list[str],
     day: date,
 ) -> None:
     """Check if the retrieved channels are same as requested.
@@ -328,9 +324,9 @@ def check_expected_channels(
         log.warning("Extra channel: %s, day: %s", extra, str(day))
 
 
-def extract_channel_prog(ch: Dict) -> List[Dict]:
+def extract_channel_prog(ch: dict) -> list[dict]:
     """Extract the list of programs on a channel from the port.hu api json."""
-    ret_json: List[Dict] = []
+    ret_json: list[dict] = []
     prog: dict
 
     # The radio endpoint returns channel object without "programs" if there is
@@ -340,7 +336,7 @@ def extract_channel_prog(ch: Dict) -> List[Dict]:
     return ret_json
 
 
-def add_new_progs(progjsons: List[dict], expectedday: date, ch: dict) -> None:
+def add_new_progs(progjsons: list[dict], expectedday: date, ch: dict) -> None:
     """Add new programs on `ch` to `progjsons` if they are on the `expectedday`."""
     log = Log.get_grabber_logger()
 
@@ -362,7 +358,7 @@ def add_new_progs(progjsons: List[dict], expectedday: date, ch: dict) -> None:
             log.warning("Invalid program. Skipped. program: %s", str(progjson))
 
 
-def add_new_channel(channels: Dict[str, XmltvChannel], ch: dict) -> None:
+def add_new_channel(channels: dict[str, XmltvChannel], ch: dict) -> None:
     """Add new channel (`ch`) to `channels` if not already exists."""
     xch = create_xmltvchannel(ch)
     if xch.id_ not in channels:
@@ -371,19 +367,19 @@ def add_new_channel(channels: Dict[str, XmltvChannel], ch: dict) -> None:
 
 def extract_channel_data(
     jsonrsp: dict,
-    expected_chan_ids: List[str],
+    expected_chan_ids: list[str],
     start_day: date,
-) -> Tuple[Dict[str, XmltvChannel], List[Dict]]:
+) -> tuple[dict[str, XmltvChannel], list[dict]]:
     """Extract channels and programs from port.hu api response.
 
     Take day boundaries into account to conform with XMLTV requirements
     (port.hu not keeping exact boundaries)
     """
-    channels: Dict[str, XmltvChannel] = {}
-    progjsons: List[Dict] = []
+    channels: dict[str, XmltvChannel] = {}
+    progjsons: list[dict] = []
     day = start_day
     for dayprog in jsonrsp.values():
-        day_channels: Dict[str, XmltvChannel] = {}
+        day_channels: dict[str, XmltvChannel] = {}
         for ch in dayprog["channels"]:
             add_new_channel(day_channels, ch)
             add_new_progs(progjsons, day, ch)
@@ -398,7 +394,7 @@ def get_api_limits() -> ApiLimits:
     valid = True
     start_offset = -365
     end_offset = 365
-    channels: List[Channel] = []
+    channels: list[Channel] = []
 
     for url in [INIT_URL, RADIO_INIT_URL]:
         response = requests.get(url, timeout=10)
@@ -437,10 +433,10 @@ def get_api_limits() -> ApiLimits:
 
 def retrive_channeldata(
     url: str,
-    chan_ids: List[str],
+    chan_ids: list[str],
     days: int,
     offset: int,
-) -> Tuple[Dict[str, XmltvChannel], List[Dict]]:
+) -> tuple[dict[str, XmltvChannel], list[dict]]:
     """Retrive channels and progjsons."""
     log = Log.get_grabber_logger()
 
@@ -467,8 +463,8 @@ def retrive_channeldata(
         timeout=150,
     )
 
-    channels: Dict[str, XmltvChannel] = {}
-    progjsons: List[Dict] = []
+    channels: dict[str, XmltvChannel] = {}
+    progjsons: list[dict] = []
     if response.status_code == requests.codes.OK:
         channels, progjsons = extract_channel_data(response.json(), chan_ids, date_from)
 
@@ -477,7 +473,7 @@ def retrive_channeldata(
     return channels, progjsons
 
 
-def retrieve_guide(chan_ids: List[str], options: RetriveOptions) -> XmltvTv:
+def retrieve_guide(chan_ids: list[str], options: RetriveOptions) -> XmltvTv:
     """Retrieve guide from port.hu api.
 
     :param chan_ids: channel ids to be retrieved (port.hu id format (tvchannel-*))
@@ -485,8 +481,8 @@ def retrieve_guide(chan_ids: List[str], options: RetriveOptions) -> XmltvTv:
     """
     log = Log.get_grabber_logger()
 
-    channels: Dict[str, XmltvChannel] = {}
-    progjsons: List[Dict] = []
+    channels: dict[str, XmltvChannel] = {}
+    progjsons: list[dict] = []
 
     for url, chans in [
         (PROGLIST_URL, [ch for ch in chan_ids if ch.startswith(PORT_TV)]),
@@ -511,7 +507,7 @@ def retrieve_guide(chan_ids: List[str], options: RetriveOptions) -> XmltvTv:
     return tv
 
 
-def ch_to_configchannel(chlistentry: Dict) -> Channel:
+def ch_to_configchannel(chlistentry: dict) -> Channel:
     """Convert a json channel to `Channel`."""
     chid = portid_to_xmlid(chlistentry["id"])
     return Channel(id_=chid, name=chlistentry["name"], enabled=False)
@@ -521,7 +517,7 @@ def ch_to_configchannel(chlistentry: Dict) -> Channel:
 def configure(
     args: argparse.Namespace,
     confman: ConfigManager[GrabberConfig],
-) -> Optional[int]:
+) -> int | None:
     """Grabber configuration function.
 
     Creates or modifies existing configuration.
@@ -562,7 +558,7 @@ def configure(
 
         channum = len(channels)
         allyes = None
-        for i, ch in zip(range(1, channum + 1), channels):
+        for i, ch in zip(range(1, channum + 1), channels, strict=True):
             if allyes is None:
                 default = next(
                     (confc.enabled for confc in conf.channels if confc.id_ == ch.id_),
@@ -667,7 +663,7 @@ def calculate_default_days(limits: ApiLimits, offset: int) -> int:
 def main(
     args: argparse.Namespace,
     confman: ConfigManager[GrabberConfig],
-) -> Optional[int]:
+) -> int | None:
     """Start grabber in normal operation (not configuring).
 
     Called by pyepggrab

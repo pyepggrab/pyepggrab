@@ -206,6 +206,7 @@ CATDICT = {
     "fekete komédia": Cat.COMEDY,
     "fikciós dokumentumfilm": Cat.EDUCATION_SCIENCE_FACTUAL,
     "film": Cat.MOVIE_DRAMA,
+    "film noir": Cat.DETECTIVE_THRILLER,
     "filmdráma": Cat.MOVIE_DRAMA,
     "filmesszé": Cat.MOVIE_DRAMA,
     "filmetűd": Cat.MOVIE_DRAMA,

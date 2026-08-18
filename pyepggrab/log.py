@@ -7,7 +7,7 @@ are not finalized to avoid outputting unwanted log messages.
 
 import logging
 import sys
-from typing import ClassVar, Dict, List, Union
+from typing import ClassVar
 
 from .utils import grabber_name
 
@@ -16,8 +16,8 @@ class Log:
     """Logger of pyepggrab."""
 
     _finalized: ClassVar[bool] = False
-    _delayedlogs: ClassVar[Dict[str, List[logging.LogRecord]]] = {}
-    _managed_loggers: ClassVar[List[logging.Logger]] = []
+    _delayedlogs: ClassVar[dict[str, list[logging.LogRecord]]] = {}
+    _managed_loggers: ClassVar[list[logging.Logger]] = []
 
     @classmethod
     def disable_loggers(cls) -> None:
@@ -90,7 +90,7 @@ class Log:
         cls.create_logger(grabber_name(), lhandler)
 
     @classmethod
-    def set_loglevel(cls, level: Union[int, str]) -> None:
+    def set_loglevel(cls, level: int | str) -> None:
         """Set loglevel in managed loggers."""
         for log in cls._managed_loggers:
             log.setLevel(level)

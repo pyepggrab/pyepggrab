@@ -4,7 +4,6 @@ import time
 from dataclasses import dataclass, field
 from logging import INFO, WARNING
 from multiprocessing import Queue
-from typing import Dict, List, Tuple
 
 import requests
 
@@ -18,10 +17,10 @@ from pyepggrab.xmltv import XmltvProgramme
 class ProcResult:
     """Result of a program retrieving process."""
 
-    result: List[XmltvProgramme]
+    result: list[XmltvProgramme]
     failed: bool
     retry: bool = False
-    logs: List[Tuple[int, str]] = field(default_factory=list)
+    logs: list[tuple[int, str]] = field(default_factory=list)
 
 
 class ProcessCtx:
@@ -60,7 +59,7 @@ class ProcessCtx:
         cls.tag = cls._ipv4_to_tag(port_ip)
 
     @classmethod
-    def gen_programs(cls, url: str, json: List[Dict]) -> ProcResult:
+    def gen_programs(cls, url: str, json: list[dict]) -> ProcResult:
         """Generate XMLTV programs from the `json` and by querying the `url`.
 
         Only executed in other processes not in the main process.
@@ -116,9 +115,11 @@ class ProcessCtx:
                 [
                     (
                         WARNING,
-                        f"{cls.tag} Rate limit exceeded. "
-                        "You may consider adjusting the rate limit. "
-                        "Increasing the time between requests",
+                        (
+                            f"{cls.tag} Rate limit exceeded. "
+                            "You may consider adjusting the rate limit. "
+                            "Increasing the time between requests"
+                        ),
                     ),
                     (
                         INFO,
@@ -136,9 +137,11 @@ class ProcessCtx:
         logs = [
             (
                 WARNING,
-                f"{cls.tag} Response code indicating failure: {rsp.status_code}. "
-                f"Retrieving program details failed. Url: {rsp.url} "
-                "Using basic information.",
+                (
+                    f"{cls.tag} Response code indicating failure: {rsp.status_code}. "
+                    f"Retrieving program details failed. Url: {rsp.url} "
+                    "Using basic information."
+                ),
             ),
         ]
         return ProcResult(create_xprogramme(json), failed=True, logs=logs)
