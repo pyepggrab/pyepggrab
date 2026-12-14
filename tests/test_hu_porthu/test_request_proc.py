@@ -6,12 +6,8 @@ from unittest import mock
 import requests
 
 from pyepggrab.grabbers.hu_porthu import request_proc
-from pyepggrab.grabbers.hu_porthu.request_proc import (
-    DEFAULT_RETRY_AFTER_S,
-    MAX_RETRY_AFTER_S,
-    ProcessCtx,
-    parse_retry_after,
-)
+from pyepggrab.grabbers.hu_porthu.rate_limit import DEFAULT_RETRY_AFTER_S
+from pyepggrab.grabbers.hu_porthu.request_proc import ProcessCtx
 
 NS = 1_000_000_000
 
@@ -24,34 +20,6 @@ PROGJSON = [
         "film_url": "/adatlap/film/tv/title/event-tv-1-1/movie-1",
     },
 ]
-
-
-class TestParseRetryAfter(unittest.TestCase):
-    def test_seconds(self) -> None:
-        self.assertEqual(parse_retry_after("60"), 60)
-        self.assertEqual(parse_retry_after(" 5 "), 5)
-        self.assertEqual(parse_retry_after("0"), 0)
-
-    def test_seconds_capped(self) -> None:
-        self.assertEqual(parse_retry_after("100000"), MAX_RETRY_AFTER_S)
-
-    def test_http_date_in_future(self) -> None:
-        date = datetime.now(timezone.utc) + timedelta(seconds=120)
-        seconds = parse_retry_after(format_datetime(date, usegmt=True))
-        self.assertIsNotNone(seconds)
-        assert seconds is not None
-        self.assertAlmostEqual(seconds, 120, delta=2)
-
-    def test_http_date_in_past(self) -> None:
-        date = datetime.now(timezone.utc) - timedelta(seconds=120)
-        self.assertEqual(parse_retry_after(format_datetime(date, usegmt=True)), 0)
-
-    def test_invalid(self) -> None:
-        self.assertIsNone(parse_retry_after(None))
-        self.assertIsNone(parse_retry_after(""))
-        self.assertIsNone(parse_retry_after("soon"))
-        self.assertIsNone(parse_retry_after("-5"))
-        self.assertIsNone(parse_retry_after("1.5"))
 
 
 class TestRateLimit(unittest.TestCase):

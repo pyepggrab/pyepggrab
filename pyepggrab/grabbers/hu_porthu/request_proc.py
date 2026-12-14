@@ -2,54 +2,16 @@
 
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from logging import WARNING
 from multiprocessing import Queue
 
 import requests
 
+from pyepggrab.grabbers.hu_porthu.rate_limit import is_rate_limited, rate_limit_wait
 from pyepggrab.grabbers.hu_porthu.use_ip_adapter import UseIPAdapter
 from pyepggrab.grabbers.hu_porthu.utils import to_absolute_porturl
 from pyepggrab.grabbers.hu_porthu.xml_utils import create_xprogramme
 from pyepggrab.xmltv import XmltvProgramme
-
-DEFAULT_RETRY_AFTER_S = 60
-"""Wait after a rate limited response without a valid `Retry-After`, in seconds.
-
-port.hu sends `Retry-After: 60`.
-"""
-
-MAX_RETRY_AFTER_S = 300
-"""Upper limit of the wait requested by a `Retry-After` header, in seconds.
-
-Protects against unreasonable values stalling the whole run.
-"""
-
-
-def parse_retry_after(value: str | None) -> float | None:
-    """Parse the value of a `Retry-After` header into seconds to wait.
-
-    The value is either a number of seconds or an HTTP date.
-    Returns `None` if the value is missing or invalid.
-    The result is limited to `0..MAX_RETRY_AFTER_S`.
-    """
-    if not value:
-        return None
-
-    value = value.strip()
-    if value.isdecimal():
-        seconds = float(value)
-    else:
-        try:
-            retry_date = parsedate_to_datetime(value)
-        except (TypeError, ValueError):
-            return None
-        if retry_date.tzinfo is None:
-            retry_date = retry_date.replace(tzinfo=timezone.utc)
-        seconds = (retry_date - datetime.now(timezone.utc)).total_seconds()
-
-    return min(max(seconds, 0.0), MAX_RETRY_AFTER_S)
 
 
 @dataclass
@@ -148,12 +110,8 @@ class ProcessCtx:
         if rsp.status_code == requests.codes.OK:
             return ProcResult(create_xprogramme(json, rsp), failed=False)
 
-        if rsp.status_code == requests.codes.TOO_MANY_REQUESTS:
-            retry_after = parse_retry_after(rsp.headers.get("Retry-After"))
-            source = "as requested by the server (Retry-After)"
-            if retry_after is None:
-                retry_after = DEFAULT_RETRY_AFTER_S
-                source = "(no valid Retry-After received)"
+        if is_rate_limited(rsp):
+            retry_after, source = rate_limit_wait(rsp)
             cls.not_before = time.monotonic_ns() + int(retry_after * 1_000_000_000)
             logs.append(
                 (

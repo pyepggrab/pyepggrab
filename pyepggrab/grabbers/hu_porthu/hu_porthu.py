@@ -17,6 +17,7 @@ import requests
 from pyepggrab.__about__ import __version__
 from pyepggrab.ask import ask_boolean, ask_many_boolean
 from pyepggrab.configmanager import ConfigManager
+from pyepggrab.grabbers.hu_porthu import rate_limit
 from pyepggrab.grabbers.hu_porthu.config import (
     Channel,
     GrabberConfig,
@@ -101,13 +102,17 @@ def get_simple_channel_list() -> list[dict]:
     chlist = []
 
     for url in [INIT_URL, RADIO_INIT_URL]:
-        rsp = requests.get(url, timeout=10)
+        rsp = rate_limit.get(url, timeout=10)
         if rsp.status_code == requests.codes.OK:
             chs = rsp.json()["channels"]
             if chs:
                 chlist.extend(chs)
         else:
-            log.error("Failed to fetch channel list from %s", url)
+            log.error(
+                "Failed to fetch channel list from %s (HTTP %d)",
+                url,
+                rsp.status_code,
+            )
 
     return chlist
 
@@ -397,31 +402,34 @@ def get_api_limits() -> ApiLimits:
     channels: list[Channel] = []
 
     for url in [INIT_URL, RADIO_INIT_URL]:
-        response = requests.get(url, timeout=10)
-        if response.status_code == requests.codes.OK:
-            resp_json: dict = response.json()
+        response = rate_limit.get(url, timeout=10)
+        if response.status_code != requests.codes.OK:
+            valid = False
+            continue
 
-            j_days = resp_json.get("daysDate")
-            if j_days and len(j_days) > 0:
-                today = datetime.now(ZoneInfo("Europe/Budapest")).date()
-                start_offset = max(
-                    (datetime.fromisoformat(j_days[0]).date() - today).days,
-                    start_offset,
-                )
-                end_offset = min(
-                    (datetime.fromisoformat(j_days[-1]).date() - today).days,
-                    end_offset,
-                )
-            else:
-                valid = False
+        resp_json: dict = response.json()
 
-            j_channels = resp_json.get("channels")
-            if j_channels:
-                for ch in j_channels:
-                    conf_ch = ch_to_configchannel(ch)
-                    if conf_ch.id_ in [None, ""]:
-                        valid = False
-                    channels.append(conf_ch)
+        j_days = resp_json.get("daysDate")
+        if j_days and len(j_days) > 0:
+            today = datetime.now(ZoneInfo("Europe/Budapest")).date()
+            start_offset = max(
+                (datetime.fromisoformat(j_days[0]).date() - today).days,
+                start_offset,
+            )
+            end_offset = min(
+                (datetime.fromisoformat(j_days[-1]).date() - today).days,
+                end_offset,
+            )
+        else:
+            valid = False
+
+        j_channels = resp_json.get("channels")
+        if j_channels:
+            for ch in j_channels:
+                conf_ch = ch_to_configchannel(ch)
+                if conf_ch.id_ in [None, ""]:
+                    valid = False
+                channels.append(conf_ch)
 
     return ApiLimits(
         valid,
@@ -453,7 +461,7 @@ def retrive_channeldata(
         len(chan_ids),
     )
 
-    response = requests.get(
+    response = rate_limit.get(
         url,
         params={
             "channel_id[]": chan_ids,
@@ -467,6 +475,12 @@ def retrive_channeldata(
     progjsons: list[dict] = []
     if response.status_code == requests.codes.OK:
         channels, progjsons = extract_channel_data(response.json(), chan_ids, date_from)
+    else:
+        log.error(
+            "Failed to retrieve programs from %s (HTTP %d)",
+            response.url,
+            response.status_code,
+        )
 
     log.debug("Retrieved %d programs on %d channel(s)", len(progjsons), len(channels))
 
@@ -488,6 +502,8 @@ def retrieve_guide(chan_ids: list[str], options: RetriveOptions) -> XmltvTv:
         (PROGLIST_URL, [ch for ch in chan_ids if ch.startswith(PORT_TV)]),
         (RADIO_PROGLIST_URL, [ch for ch in chan_ids if ch.startswith(PORT_RADIO)]),
     ]:
+        if not chans:
+            continue  # port.hu answers 400 to a request without channels
         chs, pjs = retrive_channeldata(url, chans, options.days, options.offset)
         channels.update(chs)
         progjsons.extend(pjs)
