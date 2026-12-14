@@ -3,7 +3,13 @@
 import argparse
 import logging
 import multiprocessing
-from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    wait,
+)
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from math import floor
@@ -184,9 +190,6 @@ def fetch_prog_slow(
     log = Log.get_grabber_logger()
 
     total = total_len - len(progmap.get(None, []))
-    onepercent = total / 100
-    nextpercent = onepercent
-    current = 0
 
     log.debug("Downloading details and generating programs")
 
@@ -225,17 +228,44 @@ def fetch_prog_slow(
         initargs=(options.ratelimit, options.interval, ip_queue),
     )
 
-    futures = [
-        ProcInfo(ppe.submit(ProcessCtx.gen_programs, url, data), url, 1)
-        for url, data in progmap.items()
-        if url
-    ]
-
     try:
-        while len(futures) > 0:
-            pinfo = futures.pop(0)
+        progs = run_detail_jobs(ppe, progmap, total)
+    finally:
+        ppe.shutdown(cancel_futures=True)
 
-            result = pinfo.future.result()
+    log.debug("Downloading details and generating programs done")
+    return progs
+
+
+def run_detail_jobs(
+    executor: Executor,
+    progmap: dict[str | None, list[dict]],
+    total: int,
+) -> list[XmltvProgramme]:
+    """Fetch the details of every url in `progmap` on `executor`.
+
+    The jobs are processed in completion order, so a slow or rate limited job
+    does not hold back the others. The result keeps the order of `progmap`,
+    independent of the completion order and the retries.
+    """
+    log = Log.get_grabber_logger()
+
+    onepercent = total / 100
+    nextpercent = onepercent
+    current = 0
+
+    results: dict[str, list[XmltvProgramme]] = {}
+    pending: dict[Future[ProcResult], ProcInfo[ProcResult]] = {}
+    for url, data in progmap.items():
+        if url:
+            future = executor.submit(ProcessCtx.gen_programs, url, data)
+            pending[future] = ProcInfo(future, url, 1)
+
+    while pending:
+        done, _ = wait(pending, return_when=FIRST_COMPLETED)
+        for future in done:
+            pinfo = pending.pop(future)
+            result = future.result()
 
             replay_proc_logs(result)
 
@@ -244,18 +274,17 @@ def fetch_prog_slow(
 
                 log.debug("Retrying (%d) %s", pinfo.tries, pinfo.url)
 
-                new_future = ppe.submit(
+                pinfo.future = executor.submit(
                     ProcessCtx.gen_programs,
                     pinfo.url,
                     progmap[pinfo.url],
                 )
-                pinfo.future = new_future
-                futures.append(pinfo)
+                pending[pinfo.future] = pinfo
                 continue
 
             log_if_basic_fallback(pinfo, result)
 
-            progs += result.result
+            results[pinfo.url] = result.result
             current += len(result.result)
             if current >= nextpercent:
                 log.info(
@@ -265,11 +294,8 @@ def fetch_prog_slow(
                     total,
                 )
                 nextpercent = (floor(current / onepercent) + 1) * onepercent
-    finally:
-        ppe.shutdown(cancel_futures=True)
 
-    log.debug("Downloading details and generating programs done")
-    return progs
+    return [prog for url in progmap if url for prog in results.get(url, [])]
 
 
 def log_if_basic_fallback(pinfo: ProcInfo, result: ProcResult) -> None:
