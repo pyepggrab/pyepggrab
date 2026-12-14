@@ -2,7 +2,9 @@
 
 import time
 from dataclasses import dataclass, field
-from logging import INFO, WARNING
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from logging import WARNING
 from multiprocessing import Queue
 
 import requests
@@ -11,6 +13,43 @@ from pyepggrab.grabbers.hu_porthu.use_ip_adapter import UseIPAdapter
 from pyepggrab.grabbers.hu_porthu.utils import to_absolute_porturl
 from pyepggrab.grabbers.hu_porthu.xml_utils import create_xprogramme
 from pyepggrab.xmltv import XmltvProgramme
+
+DEFAULT_RETRY_AFTER_S = 60
+"""Wait after a rate limited response without a valid `Retry-After`, in seconds.
+
+port.hu sends `Retry-After: 60`.
+"""
+
+MAX_RETRY_AFTER_S = 300
+"""Upper limit of the wait requested by a `Retry-After` header, in seconds.
+
+Protects against unreasonable values stalling the whole run.
+"""
+
+
+def parse_retry_after(value: str | None) -> float | None:
+    """Parse the value of a `Retry-After` header into seconds to wait.
+
+    The value is either a number of seconds or an HTTP date.
+    Returns `None` if the value is missing or invalid.
+    The result is limited to `0..MAX_RETRY_AFTER_S`.
+    """
+    if not value:
+        return None
+
+    value = value.strip()
+    if value.isdecimal():
+        seconds = float(value)
+    else:
+        try:
+            retry_date = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if retry_date.tzinfo is None:
+            retry_date = retry_date.replace(tzinfo=timezone.utc)
+        seconds = (retry_date - datetime.now(timezone.utc)).total_seconds()
+
+    return min(max(seconds, 0.0), MAX_RETRY_AFTER_S)
 
 
 @dataclass
@@ -29,6 +68,7 @@ class ProcessCtx:
     session: requests.Session
     target_interval_ns: float
     last: int
+    not_before: int
     tag: str
 
     @classmethod
@@ -56,6 +96,7 @@ class ProcessCtx:
 
         cls.target_interval_ns = interval / rate_limit * 1_000_000_000
         cls.last = time.monotonic_ns()
+        cls.not_before = 0
         cls.tag = cls._ipv4_to_tag(port_ip)
 
     @classmethod
@@ -108,24 +149,22 @@ class ProcessCtx:
             return ProcResult(create_xprogramme(json, rsp), failed=False)
 
         if rsp.status_code == requests.codes.TOO_MANY_REQUESTS:
-            old_target = cls.target_interval_ns / 1_000_000_000
-            cls.target_interval_ns *= 2
-            new_target = cls.target_interval_ns / 1_000_000_000
-            logs.extend(
-                [
+            retry_after = parse_retry_after(rsp.headers.get("Retry-After"))
+            source = "as requested by the server (Retry-After)"
+            if retry_after is None:
+                retry_after = DEFAULT_RETRY_AFTER_S
+                source = "(no valid Retry-After received)"
+            cls.not_before = time.monotonic_ns() + int(retry_after * 1_000_000_000)
+            logs.append(
+                (
+                    WARNING,
                     (
-                        WARNING,
-                        (
-                            f"{cls.tag} Rate limit exceeded. "
-                            "You may consider adjusting the rate limit. "
-                            "Increasing the time between requests"
-                        ),
+                        f"{cls.tag} Rate limit exceeded. "
+                        "You may consider adjusting the rate limit. "
+                        f"Waiting {retry_after:.0f}s before the next request "
+                        f"{source}"
                     ),
-                    (
-                        INFO,
-                        f"from {old_target}s to {new_target}s",
-                    ),
-                ],
+                ),
             )
             return ProcResult(
                 create_xprogramme(json),
@@ -153,10 +192,10 @@ class ProcessCtx:
 
     @classmethod
     def _do_rate_limit(cls) -> None:
-        """Sleep to reach the target request rate."""
-        now = time.monotonic_ns()
-        diff = now - cls.last
-        if diff < cls.target_interval_ns:
-            time.sleep((cls.target_interval_ns - diff) / 1_000_000_000)
+        """Sleep to reach the target request rate and to obey `Retry-After`."""
+        next_allowed = max(cls.last + cls.target_interval_ns, cls.not_before)
+        wait_ns = next_allowed - time.monotonic_ns()
+        if wait_ns > 0:
+            time.sleep(wait_ns / 1_000_000_000)
 
         cls.last = time.monotonic_ns()
