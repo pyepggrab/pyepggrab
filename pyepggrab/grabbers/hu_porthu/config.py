@@ -5,7 +5,6 @@ from json import JSONEncoder
 from typing import Any
 
 from pyepggrab.configbase import ConfigBase, ConfigRootBase, T
-from pyepggrab.utils import remove_suffix
 
 try:
     from typing import override  # type: ignore # noqa: F401, RUF100
@@ -50,4 +49,4 @@ class GrabberConfigEncoder(JSONEncoder):
     @override
     def default(self, o: Any) -> dict:
         """Encode keys without '_' suffixes."""
-        return {remove_suffix(k, "_"): v for k, v in vars(o).items()}
+        return {str(k).removesuffix("_"): v for k, v in vars(o).items()}

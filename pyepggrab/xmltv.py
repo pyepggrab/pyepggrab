@@ -8,8 +8,6 @@ from typing import Optional
 
 from lxml import etree
 
-from pyepggrab.utils import remove_suffix
-
 try:
     from typing import override  # type: ignore # noqa: F401, RUF100
 except ImportError:
@@ -41,7 +39,7 @@ class _XmltvBase:
         ret: dict[str, str] = {}
         for k, v in vars(self).items():
             if v is not None and k in attrs:
-                xkey = remove_suffix(k, "_")  # Used by id_, type_, ...
+                xkey = k.removesuffix("_")  # Used by id_, type_, ...
                 xkey = xkey.replace("_", "-")
                 ret[xkey] = str(v)
         return ret
