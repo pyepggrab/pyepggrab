@@ -22,11 +22,15 @@ jobs:
           python -m pip install --upgrade pip ".[develop]"
       - name: Run tests (tests)
         run: |
-          hatch run test:unittest tests
+          hatch run test:unittest -v tests
+      - name: Install XMLTV tools (tv_validate_grabber)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xmltv-util
       - name: Run live tests (tests_live)
         continue-on-error: true
         run: |
-          hatch run test:unittest tests_live
+          hatch run test:unittest -v tests_live
   build:
     runs-on: ubuntu-latest
 
