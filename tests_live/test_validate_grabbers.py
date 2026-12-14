@@ -1,5 +1,6 @@
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -60,17 +61,33 @@ class TestValidateGrabbers(unittest.TestCase):
         output = ""
         for _ in range(ATTEMPTS):
             sp = subprocess.run(
-                args=[VALIDATOR, "--config-file", str(config), cmd],
+                args=[VALIDATOR, "--keep-files", "--config-file", str(config), cmd],
                 capture_output=True,
                 check=False,
                 text=True,
                 timeout=TIMEOUT,
             )
+            output = sp.stdout + sp.stderr
+            details = collect_kept_files(output)
             if sp.returncode == 0:
                 return
-            output = sp.stdout + sp.stderr
+            output += details
 
         self.fail(f"{VALIDATOR} failed:\n{output}")
+
+
+def collect_kept_files(output: str) -> str:
+    """Return the diffs and logs kept by --keep-files, then delete them."""
+    match = re.search(r"^Saving output files in (.+)$", output, re.MULTILINE)
+    if not match:
+        return ""
+    keptdir = pathlib.Path(match.group(1).strip())
+    parts = [
+        f"\n--- {f.name} ---\n{f.read_text(errors='replace')}"
+        for f in sorted([*keptdir.glob("*.diff"), *keptdir.glob("*.log")])
+    ]
+    shutil.rmtree(keptdir, ignore_errors=True)
+    return "".join(parts)
 
 
 if __name__ == "__main__":
