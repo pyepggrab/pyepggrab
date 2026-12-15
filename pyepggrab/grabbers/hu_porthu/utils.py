@@ -1,7 +1,5 @@
 """Collection of utilities used in many parts of hu_porthu."""
 
-from pyepggrab.utils import remove_prefix, remove_suffix
-
 ID_BASE = ".port.hu"
 ID_RADIO = ".radio" + ID_BASE
 
@@ -27,9 +25,9 @@ def portid_to_xmlid(portid: str) -> str:
     Similar to: `eventid_to_xmlid()`
     """
     if portid.startswith(PORT_RADIO):
-        return remove_prefix(portid, PORT_RADIO) + ID_RADIO
+        return portid.removeprefix(PORT_RADIO) + ID_RADIO
 
-    return remove_prefix(portid, PORT_TV) + ID_BASE
+    return portid.removeprefix(PORT_TV) + ID_BASE
 
 
 def xmlid_to_portid(xmlid: str) -> str:
@@ -39,9 +37,9 @@ def xmlid_to_portid(xmlid: str) -> str:
     `123.radio.port.hu` to `radiochannel-123`
     """
     if xmlid.endswith(ID_RADIO):
-        return PORT_RADIO + remove_suffix(xmlid, ID_RADIO)
+        return PORT_RADIO + xmlid.removesuffix(ID_RADIO)
 
-    return PORT_TV + remove_suffix(xmlid, ID_BASE)
+    return PORT_TV + xmlid.removesuffix(ID_BASE)
 
 
 def eventid_to_xmlid(eventid: str) -> str:

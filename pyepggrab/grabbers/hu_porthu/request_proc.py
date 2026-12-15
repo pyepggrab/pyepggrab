@@ -2,11 +2,12 @@
 
 import time
 from dataclasses import dataclass, field
-from logging import INFO, WARNING
+from logging import WARNING
 from multiprocessing import Queue
 
 import requests
 
+from pyepggrab.grabbers.hu_porthu.rate_limit import is_rate_limited, rate_limit_wait
 from pyepggrab.grabbers.hu_porthu.use_ip_adapter import UseIPAdapter
 from pyepggrab.grabbers.hu_porthu.utils import to_absolute_porturl
 from pyepggrab.grabbers.hu_porthu.xml_utils import create_xprogramme
@@ -29,6 +30,7 @@ class ProcessCtx:
     session: requests.Session
     target_interval_ns: float
     last: int
+    not_before: int
     tag: str
 
     @classmethod
@@ -56,6 +58,7 @@ class ProcessCtx:
 
         cls.target_interval_ns = interval / rate_limit * 1_000_000_000
         cls.last = time.monotonic_ns()
+        cls.not_before = 0
         cls.tag = cls._ipv4_to_tag(port_ip)
 
     @classmethod
@@ -107,25 +110,19 @@ class ProcessCtx:
         if rsp.status_code == requests.codes.OK:
             return ProcResult(create_xprogramme(json, rsp), failed=False)
 
-        if rsp.status_code == requests.codes.TOO_MANY_REQUESTS:
-            old_target = cls.target_interval_ns / 1_000_000_000
-            cls.target_interval_ns *= 2
-            new_target = cls.target_interval_ns / 1_000_000_000
-            logs.extend(
-                [
+        if is_rate_limited(rsp):
+            retry_after, source = rate_limit_wait(rsp)
+            cls.not_before = time.monotonic_ns() + int(retry_after * 1_000_000_000)
+            logs.append(
+                (
+                    WARNING,
                     (
-                        WARNING,
-                        (
-                            f"{cls.tag} Rate limit exceeded. "
-                            "You may consider adjusting the rate limit. "
-                            "Increasing the time between requests"
-                        ),
+                        f"{cls.tag} Rate limit exceeded. "
+                        "You may consider adjusting the rate limit. "
+                        f"Waiting {retry_after:.0f}s before the next request "
+                        f"{source}"
                     ),
-                    (
-                        INFO,
-                        f"from {old_target}s to {new_target}s",
-                    ),
-                ],
+                ),
             )
             return ProcResult(
                 create_xprogramme(json),
@@ -153,10 +150,10 @@ class ProcessCtx:
 
     @classmethod
     def _do_rate_limit(cls) -> None:
-        """Sleep to reach the target request rate."""
-        now = time.monotonic_ns()
-        diff = now - cls.last
-        if diff < cls.target_interval_ns:
-            time.sleep((cls.target_interval_ns - diff) / 1_000_000_000)
+        """Sleep to reach the target request rate and to obey `Retry-After`."""
+        next_allowed = max(cls.last + cls.target_interval_ns, cls.not_before)
+        wait_ns = next_allowed - time.monotonic_ns()
+        if wait_ns > 0:
+            time.sleep(wait_ns / 1_000_000_000)
 
         cls.last = time.monotonic_ns()

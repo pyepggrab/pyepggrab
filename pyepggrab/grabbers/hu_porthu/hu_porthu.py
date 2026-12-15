@@ -3,7 +3,13 @@
 import argparse
 import logging
 import multiprocessing
-from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    wait,
+)
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from math import floor
@@ -17,6 +23,7 @@ import requests
 from pyepggrab.__about__ import __version__
 from pyepggrab.ask import ask_boolean, ask_many_boolean
 from pyepggrab.configmanager import ConfigManager
+from pyepggrab.grabbers.hu_porthu import rate_limit
 from pyepggrab.grabbers.hu_porthu.config import (
     Channel,
     GrabberConfig,
@@ -101,13 +108,17 @@ def get_simple_channel_list() -> list[dict]:
     chlist = []
 
     for url in [INIT_URL, RADIO_INIT_URL]:
-        rsp = requests.get(url, timeout=10)
+        rsp = rate_limit.get(url, timeout=10)
         if rsp.status_code == requests.codes.OK:
             chs = rsp.json()["channels"]
             if chs:
                 chlist.extend(chs)
         else:
-            log.error("Failed to fetch channel list from %s", url)
+            log.error(
+                "Failed to fetch channel list from %s (HTTP %d)",
+                url,
+                rsp.status_code,
+            )
 
     return chlist
 
@@ -179,9 +190,6 @@ def fetch_prog_slow(
     log = Log.get_grabber_logger()
 
     total = total_len - len(progmap.get(None, []))
-    onepercent = total / 100
-    nextpercent = onepercent
-    current = 0
 
     log.debug("Downloading details and generating programs")
 
@@ -220,17 +228,44 @@ def fetch_prog_slow(
         initargs=(options.ratelimit, options.interval, ip_queue),
     )
 
-    futures = [
-        ProcInfo(ppe.submit(ProcessCtx.gen_programs, url, data), url, 1)
-        for url, data in progmap.items()
-        if url
-    ]
-
     try:
-        while len(futures) > 0:
-            pinfo = futures.pop(0)
+        progs = run_detail_jobs(ppe, progmap, total)
+    finally:
+        ppe.shutdown(cancel_futures=True)
 
-            result = pinfo.future.result()
+    log.debug("Downloading details and generating programs done")
+    return progs
+
+
+def run_detail_jobs(
+    executor: Executor,
+    progmap: dict[str | None, list[dict]],
+    total: int,
+) -> list[XmltvProgramme]:
+    """Fetch the details of every url in `progmap` on `executor`.
+
+    The jobs are processed in completion order, so a slow or rate limited job
+    does not hold back the others. The result keeps the order of `progmap`,
+    independent of the completion order and the retries.
+    """
+    log = Log.get_grabber_logger()
+
+    onepercent = total / 100
+    nextpercent = onepercent
+    current = 0
+
+    results: dict[str, list[XmltvProgramme]] = {}
+    pending: dict[Future[ProcResult], ProcInfo[ProcResult]] = {}
+    for url, data in progmap.items():
+        if url:
+            future = executor.submit(ProcessCtx.gen_programs, url, data)
+            pending[future] = ProcInfo(future, url, 1)
+
+    while pending:
+        done, _ = wait(pending, return_when=FIRST_COMPLETED)
+        for future in done:
+            pinfo = pending.pop(future)
+            result = future.result()
 
             replay_proc_logs(result)
 
@@ -239,18 +274,17 @@ def fetch_prog_slow(
 
                 log.debug("Retrying (%d) %s", pinfo.tries, pinfo.url)
 
-                new_future = ppe.submit(
+                pinfo.future = executor.submit(
                     ProcessCtx.gen_programs,
                     pinfo.url,
                     progmap[pinfo.url],
                 )
-                pinfo.future = new_future
-                futures.append(pinfo)
+                pending[pinfo.future] = pinfo
                 continue
 
             log_if_basic_fallback(pinfo, result)
 
-            progs += result.result
+            results[pinfo.url] = result.result
             current += len(result.result)
             if current >= nextpercent:
                 log.info(
@@ -260,11 +294,8 @@ def fetch_prog_slow(
                     total,
                 )
                 nextpercent = (floor(current / onepercent) + 1) * onepercent
-    finally:
-        ppe.shutdown(cancel_futures=True)
 
-    log.debug("Downloading details and generating programs done")
-    return progs
+    return [prog for url in progmap if url for prog in results.get(url, [])]
 
 
 def log_if_basic_fallback(pinfo: ProcInfo, result: ProcResult) -> None:
@@ -397,31 +428,34 @@ def get_api_limits() -> ApiLimits:
     channels: list[Channel] = []
 
     for url in [INIT_URL, RADIO_INIT_URL]:
-        response = requests.get(url, timeout=10)
-        if response.status_code == requests.codes.OK:
-            resp_json: dict = response.json()
+        response = rate_limit.get(url, timeout=10)
+        if response.status_code != requests.codes.OK:
+            valid = False
+            continue
 
-            j_days = resp_json.get("daysDate")
-            if j_days and len(j_days) > 0:
-                today = datetime.now(ZoneInfo("Europe/Budapest")).date()
-                start_offset = max(
-                    (datetime.fromisoformat(j_days[0]).date() - today).days,
-                    start_offset,
-                )
-                end_offset = min(
-                    (datetime.fromisoformat(j_days[-1]).date() - today).days,
-                    end_offset,
-                )
-            else:
-                valid = False
+        resp_json: dict = response.json()
 
-            j_channels = resp_json.get("channels")
-            if j_channels:
-                for ch in j_channels:
-                    conf_ch = ch_to_configchannel(ch)
-                    if conf_ch.id_ in [None, ""]:
-                        valid = False
-                    channels.append(conf_ch)
+        j_days = resp_json.get("daysDate")
+        if j_days and len(j_days) > 0:
+            today = datetime.now(ZoneInfo("Europe/Budapest")).date()
+            start_offset = max(
+                (datetime.fromisoformat(j_days[0]).date() - today).days,
+                start_offset,
+            )
+            end_offset = min(
+                (datetime.fromisoformat(j_days[-1]).date() - today).days,
+                end_offset,
+            )
+        else:
+            valid = False
+
+        j_channels = resp_json.get("channels")
+        if j_channels:
+            for ch in j_channels:
+                conf_ch = ch_to_configchannel(ch)
+                if conf_ch.id_ in [None, ""]:
+                    valid = False
+                channels.append(conf_ch)
 
     return ApiLimits(
         valid,
@@ -453,7 +487,7 @@ def retrive_channeldata(
         len(chan_ids),
     )
 
-    response = requests.get(
+    response = rate_limit.get(
         url,
         params={
             "channel_id[]": chan_ids,
@@ -467,6 +501,12 @@ def retrive_channeldata(
     progjsons: list[dict] = []
     if response.status_code == requests.codes.OK:
         channels, progjsons = extract_channel_data(response.json(), chan_ids, date_from)
+    else:
+        log.error(
+            "Failed to retrieve programs from %s (HTTP %d)",
+            response.url,
+            response.status_code,
+        )
 
     log.debug("Retrieved %d programs on %d channel(s)", len(progjsons), len(channels))
 
@@ -488,6 +528,8 @@ def retrieve_guide(chan_ids: list[str], options: RetriveOptions) -> XmltvTv:
         (PROGLIST_URL, [ch for ch in chan_ids if ch.startswith(PORT_TV)]),
         (RADIO_PROGLIST_URL, [ch for ch in chan_ids if ch.startswith(PORT_RADIO)]),
     ]:
+        if not chans:
+            continue  # port.hu answers 400 to a request without channels
         chs, pjs = retrive_channeldata(url, chans, options.days, options.offset)
         channels.update(chs)
         progjsons.extend(pjs)

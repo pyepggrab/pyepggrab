@@ -18,16 +18,6 @@ def script_name() -> str:
     return Path(script_path()).stem
 
 
-def remove_prefix(base: str, pfx: str) -> str:
-    """Remove `pfx` from `s` if it starts with it."""
-    return base.removeprefix(pfx)
-
-
-def remove_suffix(base: str, sfx: str) -> str:
-    """Remove `sfx` from `s` if it ends with it."""
-    return base.removesuffix(sfx)
-
-
 def grabber_name() -> str:
     """Return the name of the grabber (or the script that used to start it)."""
     return script_name()
