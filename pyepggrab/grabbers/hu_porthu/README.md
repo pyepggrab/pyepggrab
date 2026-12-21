@@ -27,6 +27,14 @@ Additional parameters are documented in the `--help` of the grabber and some of 
 
 ### Extra functionality
 
+To list every channel available on port.hu (not just the configured ones), use the `--list-channels` parameter. The list is in XMLTV format, without programs. It does not need a configuration file and can be combined with `--output`:
+
+```
+tv_grab_pyepg_hu_porthu --list-channels --output channels.xml
+```
+
+The `apiconfig` capability is not advertised, because the other parameters it requires (`--configure-api`, `--stage`) are not supported.
+
 To download a more detailed EPG (descriptions, actors, etc...) the `--slow` parameter can be used. This significantly slows down the downloading progress, because these details must be downloaded for each program separately.
 
 To tune the performance, the `--jobs`, `--ratelimit` and `--interval` parameters are available. The default is 1 job, and 1 request per second. The formula to calculate the target requests per seconds value is below.

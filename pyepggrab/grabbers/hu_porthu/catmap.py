@@ -174,6 +174,7 @@ CATDICT = {
     "beszélgetés": Cat.MAGAZINES_REPORTS_DOCUMENTARY,
     "bűnügyi film": Cat.DETECTIVE_THRILLER,
     "bűnügyi tévéfilmsorozat": Cat.DETECTIVE_THRILLER,
+    "cirkuszfilm": Cat.MOVIE_DRAMA,
     "családi animációs film": Cat.CHILDRENS_YOUTH_PROGRAMMES,
     "családi film": Cat.CHILDRENS_YOUTH_PROGRAMMES,
     "családi filmsorozat": Cat.CHILDRENS_YOUTH_PROGRAMMES,
