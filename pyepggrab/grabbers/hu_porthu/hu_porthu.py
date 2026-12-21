@@ -549,6 +549,23 @@ def retrieve_guide(chan_ids: list[str], options: RetriveOptions) -> XmltvTv:
     return tv
 
 
+def retrieve_channels() -> XmltvTv:
+    """Retrieve every channel available on port.hu, without programs."""
+    log = Log.get_grabber_logger()
+
+    channels: dict[str, XmltvChannel] = {}
+    for ch in get_simple_channel_list():
+        add_new_channel(channels, ch)
+
+    if not channels:
+        log.error("No channels found")
+
+    return XmltvTv(
+        generator_info_name=f"{GEN_NAME} {GRABBER_VERSION} ({__version__})",
+        channels=list(channels.values()),
+    )
+
+
 def ch_to_configchannel(chlistentry: dict) -> Channel:
     """Convert a json channel to `Channel`."""
     chid = portid_to_xmlid(chlistentry["id"])
@@ -636,6 +653,16 @@ def extraargs(argp: argparse.ArgumentParser) -> None:
         "may result in high resource usage and getting banned from port.hu"
     )
 
+    # The `apiconfig` capability is not advertised, because it also requires
+    # --configure-api and --stage
+    argp.add_argument(
+        "--list-channels",
+        action="store_true",
+        help=(
+            "List every available channel in XMLTV format, then exit. "
+            "Does not need a config file"
+        ),
+    )
     argp.add_argument(
         "--slow",
         action="store_true",
@@ -711,6 +738,12 @@ def main(
     Called by pyepggrab
     """
     log = Log.get_grabber_logger()
+
+    if args.list_channels:
+        tv = retrieve_channels()
+        if not tv.channels or not writexml(tv, args.output):
+            return 1
+        return 0
 
     if not confman.is_config_exists():
         log.error(
